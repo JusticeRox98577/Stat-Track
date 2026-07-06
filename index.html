@@ -63,6 +63,21 @@
   .clock .live-min { color: var(--bel-glow); }
   .vs { color: var(--muted); font-weight: 700; font-size: 13px; }
 
+  .pens {
+    display: none; align-items: center; justify-content: center; gap: 10px;
+    margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line);
+  }
+  .pens.show { display: flex; }
+  .pens-label { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+  .pens-score { font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--warn); }
+  .advance {
+    display: none; margin-top: 14px; padding: 10px 14px; border-radius: 10px;
+    text-align: center; font-weight: 800; font-size: 14px; letter-spacing: .02em;
+  }
+  .advance.show { display: block; }
+  .advance.usa { background: rgba(28,63,149,.22); border: 1px solid var(--usa-glow); color: var(--usa-glow); }
+  .advance.bel { background: rgba(200,16,46,.22); border: 1px solid var(--bel-glow); color: var(--bel-glow); }
+
   /* Stats */
   .card {
     background: var(--panel); border: 1px solid var(--line);
@@ -131,7 +146,7 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand">⚽ Stat-Track · Live</div>
+    <div class="brand">🏆 World Cup · Round of 16</div>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">Starting…</span></div>
   </header>
 
@@ -151,6 +166,13 @@
         <div class="team-name" id="nameB">Belgium</div>
       </div>
     </div>
+    <!-- Penalty shootout (hidden until relevant) -->
+    <div class="pens" id="pens">
+      <span class="pens-label">Penalties</span>
+      <span class="pens-score"><span id="penA">0</span> – <span id="penB">0</span></span>
+    </div>
+    <!-- Advancement banner (knockout: someone must go through) -->
+    <div class="advance" id="advance"></div>
   </div>
 
   <!-- Team stats -->
@@ -174,7 +196,8 @@
   </div>
 
   <div class="foot">
-    Auto-pulls from <b>TheSportsDB</b> free feed when the match is listed. If the feed is unavailable,
+    Knockout match — if it's level after 90', it goes to extra time, then a penalty shootout.
+    Auto-pulls from <b>TheSportsDB</b> free feed when the match is listed; otherwise
     switch to <b>Manual mode</b> and enter stats yourself as you watch.<br />
     Bet responsibly — this tracker is informational only, not a betting tool.
   </div>
@@ -195,8 +218,13 @@
       <input type="number" id="mScoreB" min="0" />
     </div>
     <div class="grid2">
-      <label>Minute (e.g. 67)</label>
-      <input type="text" id="mMinute" placeholder="HT / 67 / FT" style="grid-column: 2 / span 2;" />
+      <label>Minute / stage</label>
+      <input type="text" id="mMinute" placeholder="67 / HT / ET / PENS / FT" style="grid-column: 2 / span 2;" />
+    </div>
+    <div class="grid2">
+      <label>Penalty shootout</label>
+      <input type="number" id="mPenA" min="0" placeholder="–" />
+      <input type="number" id="mPenB" min="0" placeholder="–" />
     </div>
     <div class="grid2">
       <label>Possession %</label>
@@ -270,6 +298,7 @@ const STAT_DEFS = [
 const DEFAULT_STATE = {
   nameA: TEAM_A, nameB: TEAM_B,
   scoreA: 0, scoreB: 0,
+  penA: null, penB: null,   // penalty shootout tally (knockout only)
   minute: "—",
   live: false,
   stats: { poss:[50,50], shots:[0,0], sot:[0,0], corn:[0,0], foul:[0,0] },
@@ -306,6 +335,18 @@ function render() {
   clock.innerHTML = state.live && isLiveMin
     ? `<span class="live-min">● ${m}'</span>`
     : m;
+
+  // Penalty shootout (knockout): show only once a tally exists
+  const pens = document.getElementById("pens");
+  const hasPens = state.penA != null && state.penB != null;
+  pens.classList.toggle("show", hasPens);
+  if (hasPens) {
+    document.getElementById("penA").textContent = state.penA;
+    document.getElementById("penB").textContent = state.penB;
+  }
+
+  // Advancement banner — knockout means one side must go through
+  renderAdvance();
 
   // stats bars
   const list = document.getElementById("statsList");
@@ -349,6 +390,24 @@ function render() {
       ul.appendChild(li);
     }
   }
+}
+
+// Decide who advances once the tie is settled (FT with a winner, or on pens).
+function renderAdvance() {
+  const el = document.getElementById("advance");
+  const finished = /FT|full|finish|AET|pen/i.test(String(state.minute));
+  let winner = null; // 'A' | 'B'
+  const hasPens = state.penA != null && state.penB != null;
+  if (hasPens && state.penA !== state.penB) {
+    winner = state.penA > state.penB ? "A" : "B";
+  } else if (finished && state.scoreA !== state.scoreB) {
+    winner = state.scoreA > state.scoreB ? "A" : "B";
+  }
+  if (!winner || !finished) { el.className = "advance"; el.textContent = ""; return; }
+  const name = winner === "A" ? state.nameA : state.nameB;
+  const flag = winner === "A" ? "🇺🇸" : "🇧🇪";
+  el.className = "advance show " + (winner === "A" ? "usa" : "bel");
+  el.textContent = `${flag} ${name} advances to the Quarter-finals`;
 }
 
 function setStatus(text, cls) {
@@ -412,6 +471,8 @@ function openEditor() {
   document.getElementById("mScoreA").value = state.scoreA;
   document.getElementById("mScoreB").value = state.scoreB;
   document.getElementById("mMinute").value = state.minute === "—" ? "" : state.minute;
+  document.getElementById("mPenA").value = state.penA == null ? "" : state.penA;
+  document.getElementById("mPenB").value = state.penB == null ? "" : state.penB;
   const s = state.stats;
   document.getElementById("mPossA").value = s.poss[0];
   document.getElementById("mPossB").value = s.poss[1];
@@ -434,6 +495,10 @@ function saveEditor() {
   const min = document.getElementById("mMinute").value.trim();
   state.minute = min || "—";
   state.live = /^\d+/.test(min) && !/FT|full/i.test(min);
+  const pa = document.getElementById("mPenA").value.trim();
+  const pb = document.getElementById("mPenB").value.trim();
+  state.penA = pa === "" ? null : parseInt(pa) || 0;
+  state.penB = pb === "" ? null : parseInt(pb) || 0;
   state.stats = {
     poss:  [num("mPossA"),  num("mPossB")],
     shots: [num("mShotsA"), num("mShotsB")],
