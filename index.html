@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>USA vs Belgium — Live Stats</title>
+<style>
+  :root {
+    --usa: #1c3f95;
+    --usa-glow: #3d63c9;
+    --bel: #c8102e;
+    --bel-glow: #e63e58;
+    --bg: #0b1017;
+    --panel: #131b26;
+    --panel-2: #1a2432;
+    --line: #263243;
+    --text: #e7edf5;
+    --muted: #8a99ad;
+    --good: #2fbf71;
+    --warn: #f5a623;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -10%, #16233a 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; gap: 10px; flex-wrap: wrap;
+  }
+  .brand { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--panel-2); border: 1px solid var(--line);
+    padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.live { background: var(--bel); animation: pulse 1.4s infinite; }
+  .dot.ok { background: var(--good); }
+  @keyframes pulse { 0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(230,62,88,.5);} 50% { opacity:.6; box-shadow: 0 0 0 6px rgba(230,62,88,0);} }
+
+  /* Scoreboard */
+  .board {
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border: 1px solid var(--line); border-radius: 18px;
+    padding: 22px 18px; box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  }
+  .score-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+  .team { text-align: center; }
+  .flag { font-size: 40px; line-height: 1; filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+  .team-name { margin-top: 6px; font-weight: 800; font-size: 15px; letter-spacing: .04em; }
+  .team.usa .team-name { color: var(--usa-glow); }
+  .team.bel .team-name { color: var(--bel-glow); }
+  .score-box { text-align: center; padding: 0 6px; }
+  .score { font-size: 58px; font-weight: 900; letter-spacing: -.02em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .clock { margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .clock .live-min { color: var(--bel-glow); }
+  .vs { color: var(--muted); font-weight: 700; font-size: 13px; }
+
+  /* Stats */
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 16px; padding: 16px 16px 6px; margin-top: 14px;
+  }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin-bottom: 14px; }
+  .stat { margin-bottom: 16px; }
+  .stat-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+  .stat-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; align-self: center; font-weight: 700; }
+  .bar { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+  .bar .u { background: linear-gradient(90deg, var(--usa), var(--usa-glow)); transition: width .5s ease; }
+  .bar .b { background: linear-gradient(90deg, var(--bel-glow), var(--bel)); transition: width .5s ease; margin-left: auto; }
+
+  /* Timeline */
+  .events { list-style: none; }
+  .events li {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 0;
+    border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .events li:last-child { border-bottom: 0; }
+  .ev-min { color: var(--muted); font-weight: 700; min-width: 38px; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .ev-icon { min-width: 20px; text-align: center; }
+  .ev-text { flex: 1; }
+  .ev-text .who { font-weight: 700; }
+  .empty { color: var(--muted); font-size: 13px; padding: 6px 0 14px; }
+
+  /* Controls */
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  button {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    padding: 9px 14px; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer;
+    transition: border-color .2s, background .2s;
+  }
+  button:hover { border-color: var(--usa-glow); }
+  button.primary { background: var(--usa); border-color: var(--usa-glow); }
+  button.primary:hover { background: var(--usa-glow); }
+  button.danger:hover { border-color: var(--bel-glow); }
+
+  .foot { color: var(--muted); font-size: 11px; text-align: center; margin-top: 18px; line-height: 1.6; }
+  .foot code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+
+  /* Manual editor */
+  dialog {
+    border: 1px solid var(--line); border-radius: 16px; background: var(--panel);
+    color: var(--text); padding: 0; max-width: 460px; width: 92%;
+  }
+  dialog::backdrop { background: rgba(4,8,14,.7); backdrop-filter: blur(3px); }
+  .dlg-body { padding: 20px; }
+  .dlg-body h3 { margin-bottom: 4px; }
+  .dlg-body p.hint { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 60px 60px; gap: 8px 10px; align-items: center; margin-bottom: 8px; }
+  .grid2 .hd { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
+  .grid2 label { font-size: 13px; }
+  input[type=number], input[type=text] {
+    background: var(--bg); border: 1px solid var(--line); color: var(--text);
+    border-radius: 8px; padding: 7px 8px; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums;
+  }
+  input:focus { outline: none; border-color: var(--usa-glow); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .row-add { display: grid; grid-template-columns: 46px 26px 1fr auto; gap: 8px; align-items: center; margin-top: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 7px 12px; }
+  .seg button.on { background: var(--usa); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">⚽ Stat-Track · Live</div>
+    <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">Starting…</span></div>
+  </header>
+
+  <!-- Scoreboard -->
+  <div class="board">
+    <div class="score-row">
+      <div class="team usa">
+        <div class="flag">🇺🇸</div>
+        <div class="team-name" id="nameA">USA</div>
+      </div>
+      <div class="score-box">
+        <div class="score"><span id="scoreA">0</span><span class="vs"> – </span><span id="scoreB">0</span></div>
+        <div class="clock" id="clock">—</div>
+      </div>
+      <div class="team bel">
+        <div class="flag">🇧🇪</div>
+        <div class="team-name" id="nameB">Belgium</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Team stats -->
+  <div class="card">
+    <h2>Match Stats</h2>
+    <div id="statsList"></div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="card">
+    <h2>Key Events</h2>
+    <ul class="events" id="events"></ul>
+    <div class="empty" id="eventsEmpty">No events yet.</div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="refreshBtn">↻ Refresh now</button>
+    <button id="autoBtn">Auto-refresh: On</button>
+    <button id="editBtn">✎ Manual mode</button>
+    <button class="danger" id="resetBtn">Reset</button>
+  </div>
+
+  <div class="foot">
+    Auto-pulls from <b>TheSportsDB</b> free feed when the match is listed. If the feed is unavailable,
+    switch to <b>Manual mode</b> and enter stats yourself as you watch.<br />
+    Bet responsibly — this tracker is informational only, not a betting tool.
+  </div>
+</div>
+
+<!-- Manual editor dialog -->
+<dialog id="editor">
+  <div class="dlg-body">
+    <h3>Manual mode</h3>
+    <p class="hint">Enter what you see on the broadcast. Saved to this browser.</p>
+
+    <div class="grid2">
+      <div class="hd">Stat</div><div class="hd" style="text-align:center">🇺🇸</div><div class="hd" style="text-align:center">🇧🇪</div>
+    </div>
+    <div class="grid2">
+      <label>Score</label>
+      <input type="number" id="mScoreA" min="0" />
+      <input type="number" id="mScoreB" min="0" />
+    </div>
+    <div class="grid2">
+      <label>Minute (e.g. 67)</label>
+      <input type="text" id="mMinute" placeholder="HT / 67 / FT" style="grid-column: 2 / span 2;" />
+    </div>
+    <div class="grid2">
+      <label>Possession %</label>
+      <input type="number" id="mPossA" min="0" max="100" />
+      <input type="number" id="mPossB" min="0" max="100" />
+    </div>
+    <div class="grid2">
+      <label>Shots</label>
+      <input type="number" id="mShotsA" min="0" />
+      <input type="number" id="mShotsB" min="0" />
+    </div>
+    <div class="grid2">
+      <label>Shots on target</label>
+      <input type="number" id="mSotA" min="0" />
+      <input type="number" id="mSotB" min="0" />
+    </div>
+    <div class="grid2">
+      <label>Corners</label>
+      <input type="number" id="mCornA" min="0" />
+      <input type="number" id="mCornB" min="0" />
+    </div>
+    <div class="grid2">
+      <label>Fouls</label>
+      <input type="number" id="mFoulA" min="0" />
+      <input type="number" id="mFoulB" min="0" />
+    </div>
+
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px;">
+      <div class="hd" style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;margin-bottom:8px;">Add event</div>
+      <div class="row-add">
+        <input type="text" id="evMin" placeholder="min" />
+        <div class="seg" id="evTeam">
+          <button data-team="A" class="on">🇺🇸</button>
+          <button data-team="B">🇧🇪</button>
+        </div>
+        <input type="text" id="evDesc" placeholder="⚽ Goal — Pulisic" />
+        <button id="evAdd">Add</button>
+      </div>
+    </div>
+
+    <div class="dlg-actions">
+      <button id="mCancel">Cancel</button>
+      <button class="primary" id="mSave">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+/* ------------------------------------------------------------------ *
+ * Stat-Track — USA vs Belgium live stats
+ * Data flow:
+ *   1) Try TheSportsDB free API for the live/most-recent USA–Belgium match.
+ *   2) Fall back to locally-saved manual data if the feed has nothing.
+ *   3) Manual mode always wins while enabled (you're the source of truth).
+ * ------------------------------------------------------------------ */
+
+const TEAM_A = "USA";
+const TEAM_B = "Belgium";
+// TheSportsDB free/public key. "3" is the shared free demo key.
+const SDB_KEY = "3";
+const POLL_MS = 20000;
+
+const STAT_DEFS = [
+  { key: "poss",  label: "Possession %", suffix: "%" },
+  { key: "shots", label: "Shots" },
+  { key: "sot",   label: "Shots on target" },
+  { key: "corn",  label: "Corners" },
+  { key: "foul",  label: "Fouls" },
+];
+
+const DEFAULT_STATE = {
+  nameA: TEAM_A, nameB: TEAM_B,
+  scoreA: 0, scoreB: 0,
+  minute: "—",
+  live: false,
+  stats: { poss:[50,50], shots:[0,0], sot:[0,0], corn:[0,0], foul:[0,0] },
+  events: [],       // { min, team:'A'|'B'|'', desc }
+  manual: false,
+  updated: null,
+};
+
+let state = load();
+let autoOn = true;
+let timer = null;
+let evTeamSel = "A";
+
+/* ---------- persistence ---------- */
+function load() {
+  try {
+    const raw = localStorage.getItem("stattrack:usa-bel");
+    if (raw) return Object.assign({}, DEFAULT_STATE, JSON.parse(raw));
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+function save() { localStorage.setItem("stattrack:usa-bel", JSON.stringify(state)); }
+
+/* ---------- rendering ---------- */
+function render() {
+  document.getElementById("nameA").textContent = state.nameA;
+  document.getElementById("nameB").textContent = state.nameB;
+  document.getElementById("scoreA").textContent = state.scoreA;
+  document.getElementById("scoreB").textContent = state.scoreB;
+
+  const clock = document.getElementById("clock");
+  const m = String(state.minute);
+  const isLiveMin = /^\d+/.test(m) && !/FT|HT|full/i.test(m);
+  clock.innerHTML = state.live && isLiveMin
+    ? `<span class="live-min">● ${m}'</span>`
+    : m;
+
+  // stats bars
+  const list = document.getElementById("statsList");
+  list.innerHTML = "";
+  for (const def of STAT_DEFS) {
+    const [a, b] = state.stats[def.key] || [0, 0];
+    const total = (a + b) || 1;
+    const aPct = Math.round((a / total) * 100);
+    const bPct = 100 - aPct;
+    const suf = def.suffix || "";
+    const el = document.createElement("div");
+    el.className = "stat";
+    el.innerHTML = `
+      <div class="stat-head">
+        <span>${a}${suf}</span>
+        <span class="stat-label">${def.label}</span>
+        <span>${b}${suf}</span>
+      </div>
+      <div class="bar">
+        <div class="u" style="width:${aPct}%"></div>
+        <div class="b" style="width:${bPct}%"></div>
+      </div>`;
+    list.appendChild(el);
+  }
+
+  // events (newest first)
+  const ul = document.getElementById("events");
+  const emptyEl = document.getElementById("eventsEmpty");
+  ul.innerHTML = "";
+  const evs = [...state.events].sort((x, y) => (parseInt(y.min)||0) - (parseInt(x.min)||0));
+  if (!evs.length) { emptyEl.style.display = "block"; }
+  else {
+    emptyEl.style.display = "none";
+    for (const ev of evs) {
+      const who = ev.team === "A" ? "🇺🇸" : ev.team === "B" ? "🇧🇪" : "•";
+      const li = document.createElement("li");
+      li.innerHTML = `
+        <span class="ev-min">${ev.min ? ev.min + "'" : ""}</span>
+        <span class="ev-icon">${who}</span>
+        <span class="ev-text">${escapeHtml(ev.desc)}</span>`;
+      ul.appendChild(li);
+    }
+  }
+}
+
+function setStatus(text, cls) {
+  document.getElementById("statusText").textContent = text;
+  document.getElementById("dot").className = "dot" + (cls ? " " + cls : "");
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => (
+    { "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]
+  ));
+}
+
+/* ---------- live feed (TheSportsDB) ---------- */
+async function fetchLive() {
+  if (state.manual) { setStatus("Manual mode", "ok"); return; }
+  setStatus("Fetching…");
+  try {
+    // Search recent/next events for the two national teams.
+    const url = `https://www.thesportsdb.com/api/v1/json/${SDB_KEY}/searchevents.php?e=${encodeURIComponent(TEAM_A + " vs " + TEAM_B)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const ev = pickEvent(data && data.event);
+    if (!ev) { setStatus("No live match found — use Manual", "warn"); return; }
+    applyFeedEvent(ev);
+    setStatus("Live feed connected", state.live ? "live" : "ok");
+  } catch (e) {
+    setStatus("Feed unavailable — use Manual", "warn");
+  }
+}
+
+// Choose the most relevant event: prefer one dated today / in progress.
+function pickEvent(events) {
+  if (!events || !events.length) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  return events.find(e => e.dateEvent === today)
+      || events.find(e => (e.strStatus || "").match(/\d|H|Live/i))
+      || events[0];
+}
+
+function applyFeedEvent(ev) {
+  // Orient home/away to USA/Belgium regardless of listing order.
+  const homeIsUSA = /usa|united states/i.test(ev.strHomeTeam || "");
+  const hs = parseInt(ev.intHomeScore); const as = parseInt(ev.intAwayScore);
+  if (!isNaN(hs) && !isNaN(as)) {
+    state.scoreA = homeIsUSA ? hs : as;
+    state.scoreB = homeIsUSA ? as : hs;
+  }
+  const status = ev.strStatus || ev.strProgress || "";
+  if (status) state.minute = status;
+  state.live = /\d|H|Live|Play/i.test(status) && !/FT|Match Finished/i.test(status);
+  state.updated = Date.now();
+  save();
+  render();
+}
+
+/* ---------- manual editor ---------- */
+const editor = document.getElementById("editor");
+function openEditor() {
+  document.getElementById("mScoreA").value = state.scoreA;
+  document.getElementById("mScoreB").value = state.scoreB;
+  document.getElementById("mMinute").value = state.minute === "—" ? "" : state.minute;
+  const s = state.stats;
+  document.getElementById("mPossA").value = s.poss[0];
+  document.getElementById("mPossB").value = s.poss[1];
+  document.getElementById("mShotsA").value = s.shots[0];
+  document.getElementById("mShotsB").value = s.shots[1];
+  document.getElementById("mSotA").value = s.sot[0];
+  document.getElementById("mSotB").value = s.sot[1];
+  document.getElementById("mCornA").value = s.corn[0];
+  document.getElementById("mCornB").value = s.corn[1];
+  document.getElementById("mFoulA").value = s.foul[0];
+  document.getElementById("mFoulB").value = s.foul[1];
+  editor.showModal();
+}
+function num(id) { const v = parseInt(document.getElementById(id).value); return isNaN(v) ? 0 : v; }
+
+function saveEditor() {
+  state.manual = true;              // manual takes over
+  state.scoreA = num("mScoreA");
+  state.scoreB = num("mScoreB");
+  const min = document.getElementById("mMinute").value.trim();
+  state.minute = min || "—";
+  state.live = /^\d+/.test(min) && !/FT|full/i.test(min);
+  state.stats = {
+    poss:  [num("mPossA"),  num("mPossB")],
+    shots: [num("mShotsA"), num("mShotsB")],
+    sot:   [num("mSotA"),   num("mSotB")],
+    corn:  [num("mCornA"),  num("mCornB")],
+    foul:  [num("mFoulA"),  num("mFoulB")],
+  };
+  state.updated = Date.now();
+  save();
+  render();
+  setStatus("Manual mode", "ok");
+  editor.close();
+}
+
+/* ---------- wiring ---------- */
+document.getElementById("refreshBtn").onclick = fetchLive;
+document.getElementById("editBtn").onclick = openEditor;
+document.getElementById("mCancel").onclick = () => editor.close();
+document.getElementById("mSave").onclick = saveEditor;
+
+document.getElementById("autoBtn").onclick = function () {
+  autoOn = !autoOn;
+  this.textContent = "Auto-refresh: " + (autoOn ? "On" : "Off");
+  if (autoOn) { fetchLive(); startTimer(); } else { stopTimer(); }
+};
+
+document.getElementById("resetBtn").onclick = function () {
+  if (!confirm("Reset all stats and events?")) return;
+  state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  save(); render(); setStatus("Reset", "ok");
+};
+
+// event adder in dialog
+document.querySelectorAll("#evTeam button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("#evTeam button").forEach(b => b.classList.remove("on"));
+    btn.classList.add("on");
+    evTeamSel = btn.dataset.team;
+  };
+});
+document.getElementById("evAdd").onclick = () => {
+  const min = document.getElementById("evMin").value.trim();
+  const desc = document.getElementById("evDesc").value.trim();
+  if (!desc) return;
+  state.events.push({ min, team: evTeamSel, desc });
+  state.manual = true;
+  save(); render();
+  document.getElementById("evMin").value = "";
+  document.getElementById("evDesc").value = "";
+};
+
+function startTimer() { stopTimer(); timer = setInterval(fetchLive, POLL_MS); }
+function stopTimer() { if (timer) clearInterval(timer); timer = null; }
+
+/* ---------- boot ---------- */
+render();
+if (state.manual) setStatus("Manual mode", "ok");
+fetchLive();
+startTimer();
+</script>
+</body>
+</html>
